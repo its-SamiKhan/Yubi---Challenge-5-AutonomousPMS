@@ -187,6 +187,21 @@ def get_client_detail(client_id: str) -> Dict[str, Any]:
     norm_nav = [round((v / init_nav) * 100.0, 3) for v in summary.nav_series]
 
     allocations: List[Dict[str, Any]] = []
+    cash_pct = round(float(summary.final_cash / summary.final_nav) * 100.0, 2) if summary.final_nav > ZERO else 0.0
+    target_invested = sum(summary.target_weights.values()) * 100.0
+    allocations.append(
+        {
+            "ticker": "CASH_INR",
+            "asset_class": "CASH",
+            "sector": "Liquidity",
+            "associate_group": "CUSTODIAN_CASH",
+            "risk_score": 0,
+            "quantity": float(summary.final_cash),
+            "market_value": float(summary.final_cash),
+            "current_pct": cash_pct,
+            "target_pct": round(max(0.0, 100.0 - target_invested), 2),
+        }
+    )
     all_tickers = sorted(set(summary.final_positions.keys()) | set(summary.target_weights.keys()))
     for t in all_tickers:
         qty = summary.final_positions.get(t, ZERO)

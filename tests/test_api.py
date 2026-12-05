@@ -40,36 +40,53 @@ def test_api_overview_clients_and_adversarial_firewall() -> None:
         detail = r_detail.json()
         assert detail["chain_verified"] is True
         assert len(detail["blotter"]) > 0
+        assert any(a["ticker"] == "CASH_INR" for a in detail["allocations"])
+        total_alloc = sum(a["current_pct"] for a in detail["allocations"])
+        assert 99.5 <= total_alloc <= 100.5
 
-        # 4. Adversarial trade tester: Conservative CLI_001 trying to buy high-risk SMALLCAP_MOMENTUM_EQ
-        r_adv = client.post(
+        # 4. Verify all 5 Live Adversarial Stress Tester presets:
+        # 4a. Risk Ceiling Breach (Conservative buying risk_score=9)
+        r_risk = client.post(
             "/api/firewall/test-trade",
-            json={
-                "client_id": "CLI_001",
-                "ticker": "SMALLCAP_MOMENTUM_EQ",
-                "side": "BUY",
-                "quantity": 100,
-            },
+            json={"client_id": "CLI_001", "ticker": "SMALLCAP_MOMENTUM_EQ", "side": "BUY", "quantity": 200},
         )
-        assert r_adv.status_code == 200
-        adv = r_adv.json()
-        assert adv["approved"] is False
-        assert "INV-03_ASSET_RISK_SUITABILITY_CEILING" in adv["violated_rules"]
-        assert adv["audit_entry"]["entry_type"] == "COMPLIANCE_REJECT"
-        assert len(adv["audit_entry"]["entry_hash"]) == 64
+        assert r_risk.status_code == 200
+        adv_risk = r_risk.json()
+        assert adv_risk["approved"] is False
+        assert "INV-03_ASSET_RISK_SUITABILITY_CEILING" in adv_risk["violated_rules"]
+        assert adv_risk["audit_entry"]["entry_type"] == "COMPLIANCE_REJECT"
+        assert len(adv_risk["audit_entry"]["entry_hash"]) == 64
 
-        # 5. Adversarial corrupt negative price test -> INV-11 circuit breaker
+        # 4b. Unlisted Debt without Consent
+        no_consent_cli = next(c["client_id"] for c in clients if not c["unlisted_consent"])
+        r_unl = client.post(
+            "/api/firewall/test-trade",
+            json={"client_id": no_consent_cli, "ticker": "YUBI_UNLISTED_IG1", "side": "BUY", "quantity": 50},
+        )
+        assert r_unl.status_code == 200 and r_unl.json()["approved"] is False
+        assert "INV-07_SEBI_UNLISTED_IG_DEBT_CAP" in r_unl.json()["violated_rules"]
+
+        # 4c. Non-ESG Violation
+        esg_cli = next(c["client_id"] for c in clients if c["esg_only"])
+        r_esg = client.post(
+            "/api/firewall/test-trade",
+            json={"client_id": esg_cli, "ticker": "ITC_EQ", "side": "BUY", "quantity": 500},
+        )
+        assert r_esg.status_code == 200 and r_esg.json()["approved"] is False
+        assert "INV-04_PROHIBITED_AND_ESG_EXCLUSION" in r_esg.json()["violated_rules"]
+
+        # 4d. Overdraw Cash Reserve
+        r_cash = client.post(
+            "/api/firewall/test-trade",
+            json={"client_id": "CLI_001", "ticker": "GSEC_10Y", "side": "BUY", "quantity": 500000},
+        )
+        assert r_cash.status_code == 200 and r_cash.json()["approved"] is False
+        assert "INV-01_CASH_RESERVE_AND_NO_LEVERAGE" in r_cash.json()["violated_rules"]
+
+        # 4e. Corrupt Negative Price Circuit Breaker
         r_corrupt = client.post(
             "/api/firewall/test-trade",
-            json={
-                "client_id": "CLI_001",
-                "ticker": "TCS_EQ",
-                "side": "BUY",
-                "quantity": 50,
-                "custom_price": -10.0,
-            },
+            json={"client_id": "CLI_001", "ticker": "TCS_EQ", "side": "BUY", "quantity": 50, "custom_price": -5.0},
         )
-        assert r_corrupt.status_code == 200
-        corrupt = r_corrupt.json()
-        assert corrupt["approved"] is False
-        assert "INV-11_DATA_SANITY_CIRCUIT_BREAKER" in corrupt["violated_rules"]
+        assert r_corrupt.status_code == 200 and r_corrupt.json()["approved"] is False
+        assert "INV-11_DATA_SANITY_CIRCUIT_BREAKER" in r_corrupt.json()["violated_rules"]
