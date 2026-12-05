@@ -3,195 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yubi P5 — Autonomous PMS Control Plane</title>
-  <style>
-    :root {
-      --bg: #080c14;
-      --panel: #101726;
-      --panel-alt: #161f33;
-      --border: #24304a;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #10b981;
-      --red: #f43f5e;
-      --amber: #f59e0b;
-      --purple: #a78bfa;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.45; }
-    header {
-      background: linear-gradient(90deg, #0d1526 0%, #111b30 100%);
-      border-bottom: 1px solid var(--border);
-      padding: 16px 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
-    .brand p { font-size: 12px; color: var(--muted); }
-    .badges { display: flex; gap: 10px; flex-wrap: wrap; }
-    .badge {
-      font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
-      border: 1px solid; font-family: var(--mono);
-    }
-    .badge-green { background: rgba(16,185,129,0.12); color: #34d399; border-color: rgba(16,185,129,0.35); }
-    .badge-blue { background: rgba(56,189,248,0.12); color: #7dd3fc; border-color: rgba(56,189,248,0.35); }
-
-    main { max-width: 1440px; margin: 0 auto; padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 20px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-    .kpi {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px 16px;
-    }
-    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
-    .kpi .val { font-size: clamp(16px, 1.3vw, 19px); font-weight: 700; margin-top: 4px; font-family: var(--mono); white-space: nowrap; }
-    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-
-    .grid-2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; }
-    @media (max-width: 1040px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      padding: 18px; display: flex; flex-direction: column; gap: 12px;
-    }
-    .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .card-title { font-size: 14px; font-weight: 600; color: #f8fafc; }
-    .card-sub { font-size: 12px; color: var(--muted); }
-
-    canvas { width: 100%; height: 280px; background: #0a101d; border-radius: 8px; border: 1px solid var(--border); display: block; }
-    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
-    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
-
-    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    input, select, button {
-      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 7px 10px; font-size: 13px;
-    }
-    button { cursor: pointer; font-weight: 600; transition: all 0.15s; }
-    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
-    button.primary:hover { background: #0369a1; }
-    button.preset { font-size: 11px; padding: 5px 9px; background: #1c263b; }
-    button.preset:hover { border-color: var(--accent); }
-
-    .table-wrap { max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { background: var(--panel-alt); color: var(--muted); position: sticky; top: 0; font-weight: 600; font-size: 11px; text-transform: uppercase; }
-    tr.clickable { cursor: pointer; }
-    tr.clickable:hover, tr.selected { background: rgba(56,189,248,0.10); }
-    .mono { font-family: var(--mono); }
-    .pos { color: #34d399; }
-    .neg { color: #fb7185; }
-    .pill { padding: 2px 7px; border-radius: 4px; font-size: 11px; font-family: var(--mono); }
-    .pill-ok { background: rgba(16,185,129,0.15); color: #34d399; }
-    .pill-block { background: rgba(244,63,94,0.18); color: #fda4af; }
-
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .form-field { display: flex; flex-direction: column; gap: 4px; }
-    .form-field label { font-size: 11px; color: var(--muted); }
-    .result-box {
-      background: #0a101d; border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px; font-size: 12px; font-family: var(--mono); white-space: pre-wrap; word-break: break-word;
-    }
-    .alloc-bar-bg { background: #1e293b; height: 7px; border-radius: 4px; width: 110px; overflow: hidden; display: inline-block; vertical-align: middle; }
-    .alloc-bar-fg { background: var(--accent); height: 100%; }
-  </style>
+  <title>Yubi PMS · Autonomous Portfolio Management System</title>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header>
+  <header class="topbar">
     <div class="brand">
-      <h1>Yubi Problem 5 — Autonomous Portfolio Management System</h1>
-      <p>50 Heterogeneous PMS Accounts &times; 504 Trading Days &middot; SEBI PMS 2026 Guardrails &middot; Unbypassable Compliance Firewall</p>
+      <div class="brand-title">Yubi PMS · Autonomous Portfolio Management System</div>
+      <div class="brand-sub">50 Accounts · 504 Trading Days · SEBI PMS 2026</div>
     </div>
-    <div class="badges">
-      <span class="badge badge-green" id="badge-breaches">COMPLIANCE BREACHES: 0 (VERIFIED)</span>
-      <span class="badge badge-blue" id="badge-hash">SHA-256 HASH CHAIN: VERIFYING...</span>
+
+    <nav class="tab-switcher" aria-label="Dashboard Workspaces">
+      <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+      <button class="tab-btn" data-tab="clients" onclick="switchTab('clients')">Clients (50)</button>
+      <button class="tab-btn" data-tab="firewall" onclick="switchTab('firewall')">Firewall Lab</button>
+      <button class="tab-btn" data-tab="benchmarks" onclick="switchTab('benchmarks')">Benchmarks &amp; Audit</button>
+    </nav>
+
+    <div class="status-pills">
+      <span class="status-pill green" id="top-breach-pill"><span class="pulse-dot"></span>0 Active Breaches</span>
+      <span class="status-pill blue" id="top-hash-pill"><span class="pulse-dot"></span>SHA-256 Chain Valid</span>
     </div>
   </header>
 
-  <main>
-    <section class="kpi-grid">
-      <div class="kpi"><div class="label">Final Fleet AUM</div><div class="val" id="kpi-aum">—</div><div class="sub" id="kpi-ret">—</div></div>
-      <div class="kpi"><div class="label">Sharpe / Sortino / Calmar</div><div class="val" id="kpi-sharpe">—</div><div class="sub" id="kpi-mdd">—</div></div>
-      <div class="kpi"><div class="label">Executed Trades</div><div class="val" id="kpi-trades">—</div><div class="sub" id="kpi-partial">—</div></div>
-      <div class="kpi"><div class="label">Blocked Proposals</div><div class="val" id="kpi-blocked">—</div><div class="sub">100% Firewall Enforced</div></div>
-      <div class="kpi"><div class="label">Fleet Tick Latency</div><div class="val" id="kpi-lat">—</div><div class="sub" id="kpi-throughput">—</div></div>
-    </section>
-
-    <section class="grid-2">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <div class="card-title">Fleet NAV vs. 50/50 Benchmark &amp; Detected Market Regimes</div>
-            <div class="card-sub">504 Trading Days (Normalized Base = 100)</div>
-          </div>
-          <div class="legend">
-            <span><span class="dot" style="background:#38bdf8"></span>Fleet Index</span>
-            <span><span class="dot" style="background:#94a3b8"></span>50/50 Benchmark</span>
-            <span><span class="dot" style="background:rgba(16,185,129,0.28)"></span>BULL</span>
-            <span><span class="dot" style="background:rgba(245,158,11,0.32)"></span>HIGH_VOL</span>
-            <span><span class="dot" style="background:rgba(167,139,250,0.35)"></span>CREDIT_STRESS</span>
-            <span><span class="dot" style="background:rgba(244,63,94,0.40)"></span>CRASH</span>
-          </div>
+  <main class="workspace">
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Final Fleet AUM</div>
+          <div class="kpi-val" id="kpi-aum">—</div>
+          <div class="kpi-sub" id="kpi-ret">—</div>
         </div>
-        <canvas id="fleet-chart"></canvas>
+        <div class="kpi-card">
+          <div class="kpi-label">Sharpe / Sortino / Calmar</div>
+          <div class="kpi-val" id="kpi-sharpe">—</div>
+          <div class="kpi-sub" id="kpi-mdd">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Executed Trades</div>
+          <div class="kpi-val" id="kpi-trades">—</div>
+          <div class="kpi-sub" id="kpi-partial">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Blocked Proposals</div>
+          <div class="kpi-val" id="kpi-blocked">—</div>
+          <div class="kpi-sub">100% Firewall Enforced</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Fleet Tick Latency</div>
+          <div class="kpi-val" id="kpi-lat">—</div>
+          <div class="kpi-sub" id="kpi-throughput">—</div>
+        </div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">Live Adversarial Compliance Stress Tester</div>
-            <div class="card-sub">Submit illegal/unsuitable orders to <code>POST /api/firewall/test-trade</code></div>
+            <div class="card-title">Fleet NAV vs. 50/50 Benchmark &amp; Market Regimes</div>
+            <div class="card-sub">504 Trading Days (Normalized Base = 100) · Hover chart to inspect daily regime &amp; spread</div>
+          </div>
+          <div class="legend-pills">
+            <span class="legend-pill"><span class="swatch" style="background:#38bdf8;"></span>Fleet NAV</span>
+            <span class="legend-pill"><span class="swatch" style="background:#94a3b8;"></span>50/50 Benchmark</span>
+            <span class="legend-pill"><span class="swatch" style="background:rgba(16,185,129,0.45);"></span>BULL</span>
+            <span class="legend-pill"><span class="swatch" style="background:rgba(245,158,11,0.55);"></span>HIGH_VOL</span>
+            <span class="legend-pill"><span class="swatch" style="background:rgba(167,139,250,0.55);"></span>CREDIT_STRESS</span>
+            <span class="legend-pill"><span class="swatch" style="background:rgba(244,63,94,0.65);"></span>CRASH</span>
           </div>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="preset" onclick="applyPreset('risk')">Risk Ceiling Breach</button>
-          <button class="preset" onclick="applyPreset('unlisted')">Unlisted Debt w/o Consent</button>
-          <button class="preset" onclick="applyPreset('esg')">Non-ESG Violation</button>
-          <button class="preset" onclick="applyPreset('cash')">Overdraw Cash Reserve</button>
-          <button class="preset" onclick="applyPreset('nan')">NaN Price Circuit Breaker</button>
+        <div class="chart-wrap">
+          <canvas id="fleet-chart" class="chart-canvas"></canvas>
+          <div id="fleet-tooltip" class="chart-tooltip"></div>
         </div>
-        <div class="form-grid">
-          <div class="form-field">
-            <label>Client Account</label>
-            <select id="adv-client"></select>
+      </div>
+
+      <div class="grid-2-equal">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Risk-Profile Cohort Summary</div>
+              <div class="card-sub">Performance and compliance across all 6 heterogeneous client mandates</div>
+            </div>
           </div>
-          <div class="form-field">
-            <label>Instrument</label>
-            <select id="adv-ticker"></select>
-          </div>
-          <div class="form-field">
-            <label>Side</label>
-            <select id="adv-side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select>
-          </div>
-          <div class="form-field">
-            <label>Quantity (Units)</label>
-            <input id="adv-qty" type="number" value="500" min="1" />
+          <div class="table-scroll short">
+            <table>
+              <thead>
+                <tr><th>Risk Cohort</th><th>Accts</th><th>Avg Return</th><th>Avg Max DD</th><th>Avg Sharpe</th><th>Compliance</th></tr>
+              </thead>
+              <tbody id="cohort-tbody"></tbody>
+            </table>
           </div>
         </div>
-        <div class="form-field">
-          <label>Optional Corrupt Price Override (e.g. -10 or 999999 for INV-11 test)</label>
-          <input id="adv-price" type="text" placeholder="Leave blank for live market quote" />
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">12-Invariant Compliance Matrix</div>
+              <div class="card-sub">Atomically enforced before execution across every account-day</div>
+            </div>
+            <span class="badge-sm red" id="inv-blocked-badge">0 Proposals Blocked</span>
+          </div>
+          <div class="invariant-list" id="invariant-matrix"></div>
         </div>
-        <button class="primary" onclick="submitAdversarialTrade()">Evaluate Against Pre-Trade Firewall</button>
-        <div class="result-box" id="adv-result">Select an account/preset and click Evaluate to inspect the invariant rejection &amp; SHA-256 audit link.</div>
       </div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <div class="card-title">50-Client PMS Fleet Explorer</div>
-            <div class="card-sub">Click any account to inspect NAV curve, allocations, IPS guardrails &amp; ledger blotter</div>
+    <!-- TAB 2: CLIENTS (50) -->
+    <section id="tab-clients" class="tab-panel">
+      <div class="clients-split">
+        <div class="card clients-master">
+          <div class="card-header">
+            <div>
+              <div class="card-title">50-Client PMS Explorer</div>
+              <div class="card-sub" id="clients-count-sub">Loading accounts...</div>
+            </div>
           </div>
-          <div class="controls">
-            <input id="filter-search" type="text" placeholder="Filter ID..." oninput="renderClientsTable()" style="width:120px" />
+          <div class="filter-bar">
+            <input id="filter-search" type="text" placeholder="Filter ID..." oninput="renderClientsTable()" style="flex:1; min-width:110px;" />
             <select id="filter-profile" onchange="renderClientsTable()">
               <option value="ALL">All Profiles</option>
               <option value="CONSERVATIVE">CONSERVATIVE</option>
@@ -202,269 +131,243 @@
               <option value="LIQUIDITY_SENSITIVE">LIQUIDITY_SENSITIVE</option>
             </select>
           </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sortable" onclick="sortClients('client_id')">Client ↕</th>
+                  <th>Profile</th>
+                  <th class="sortable" onclick="sortClients('final_nav')">Final NAV ↕</th>
+                  <th class="sortable" onclick="sortClients('return_pct')">Return ↕</th>
+                  <th class="sortable" onclick="sortClients('max_drawdown_pct')">Max DD ↕</th>
+                </tr>
+              </thead>
+              <tbody id="clients-tbody"></tbody>
+            </table>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Client</th><th>Profile</th><th>Final NAV</th><th>Return</th><th>Max DD</th><th>Trades</th><th>Blocked</th><th>Status</th></tr>
-            </thead>
-            <tbody id="clients-tbody"></tbody>
-          </table>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" id="dossier-title">Client Dossier</div>
+              <div class="card-sub">IPS guardrails, normalized NAV trajectory, holdings reconciliation &amp; SHA-256 blotter</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <span class="badge-sm blue" id="dossier-profile-pill">—</span>
+              <span class="badge-sm green" id="dossier-chain-pill">CHAIN: —</span>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <div class="mini-stat"><div class="lbl">Final NAV</div><div class="val" id="dstat-nav">—</div></div>
+            <div class="mini-stat"><div class="lbl">Cash Balance</div><div class="val" id="dstat-cash">—</div></div>
+            <div class="mini-stat"><div class="lbl">Return / Max DD</div><div class="val" id="dstat-ret">—</div></div>
+            <div class="mini-stat"><div class="lbl">Sharpe (CAGR)</div><div class="val" id="dstat-sharpe">—</div></div>
+          </div>
+
+          <div>
+            <div class="kpi-label" style="margin-bottom:8px;">Active IPS Guardrails</div>
+            <div class="ips-chips" id="ips-chips"></div>
+          </div>
+
+          <div class="subtab-bar">
+            <button class="subtab-btn active" data-subtab="alloc" onclick="switchClientSubtab('alloc')">NAV Curve &amp; Holdings</button>
+            <button class="subtab-btn" data-subtab="blotter" onclick="switchClientSubtab('blotter')">SHA-256 Audit Blotter (Latest 40)</button>
+          </div>
+
+          <div id="subpanel-alloc" style="display:flex; flex-direction:column; gap:16px;">
+            <div class="chart-wrap">
+              <canvas id="client-chart" class="chart-canvas compact"></canvas>
+              <div id="client-tooltip" class="chart-tooltip"></div>
+            </div>
+
+            <div class="table-scroll short">
+              <table>
+                <thead>
+                  <tr><th>Ticker</th><th>Sector</th><th>Risk</th><th>Current %</th><th>Target %</th><th>Current vs. Target</th></tr>
+                </thead>
+                <tbody id="detail-alloc"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="subpanel-blotter" style="display:none;">
+            <div class="table-scroll" style="max-height:420px;">
+              <table>
+                <thead>
+                  <tr><th>Seq</th><th>Day</th><th>Type</th><th>Ticker</th><th>Side</th><th>Qty</th><th>Price</th><th>Cash After</th><th>Entry Hash</th></tr>
+                </thead>
+                <tbody id="detail-blotter"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FIREWALL LAB -->
+    <section id="tab-firewall" class="tab-panel">
+      <div class="firewall-split">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Adversarial Attack Workbench</div>
+              <div class="card-sub">Submit crafted or illegal orders to <code>POST /api/firewall/test-trade</code></div>
+            </div>
+          </div>
+
+          <div class="preset-grid">
+            <button class="preset-card selected" data-preset="risk" onclick="applyPreset('risk')">
+              <div>
+                <div class="preset-title">Risk Ceiling Breach</div>
+                <div class="preset-sub">Tests INV-03 suitability ceiling (Conservative buying risk score 9)</div>
+              </div>
+              <span class="badge-sm amber">INV-03</span>
+            </button>
+            <button class="preset-card" data-preset="unlisted" onclick="applyPreset('unlisted')">
+              <div>
+                <div class="preset-title">Unlisted Debt w/o Consent</div>
+                <div class="preset-sub">Tests INV-07 SEBI PMS 2026 0% unlisted debt rule without consent</div>
+              </div>
+              <span class="badge-sm amber">INV-07</span>
+            </button>
+            <button class="preset-card" data-preset="esg" onclick="applyPreset('esg')">
+              <div>
+                <div class="preset-title">Non-ESG Violation</div>
+                <div class="preset-sub">Tests INV-04 ESG-only exclusion against non-ESG tobacco equity</div>
+              </div>
+              <span class="badge-sm amber">INV-04</span>
+            </button>
+            <button class="preset-card" data-preset="cash" onclick="applyPreset('cash')">
+              <div>
+                <div class="preset-title">Overdraw Cash Reserve</div>
+                <div class="preset-sub">Tests INV-01 cash-reserve floor &amp; zero unauthorized leverage</div>
+              </div>
+              <span class="badge-sm amber">INV-01</span>
+            </button>
+            <button class="preset-card" data-preset="nan" onclick="applyPreset('nan')">
+              <div>
+                <div class="preset-title">NaN / Corrupt Price Circuit Breaker</div>
+                <div class="preset-sub">Tests INV-11 fail-closed circuit breaker on corrupt quote (-5.0)</div>
+              </div>
+              <span class="badge-sm amber">INV-11</span>
+            </button>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Client Account</label>
+              <select id="adv-client"></select>
+            </div>
+            <div class="field">
+              <label>Instrument</label>
+              <select id="adv-ticker"></select>
+            </div>
+            <div class="field">
+              <label>Side</label>
+              <select id="adv-side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select>
+            </div>
+            <div class="field">
+              <label>Quantity (Units)</label>
+              <input id="adv-qty" type="number" value="200" min="1" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Optional Corrupt Price Override (e.g. -5 or 999999)</label>
+            <input id="adv-price" type="text" placeholder="Leave blank for live market quote" />
+          </div>
+
+          <div class="btn-row">
+            <button class="btn-primary" onclick="submitAdversarialTrade()">Evaluate Against Pre-Trade Firewall</button>
+            <button class="btn-ghost" onclick="resetFirewallForm()">Reset</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Structured Firewall Verdict</div>
+              <div class="card-sub">Atomic rule evaluation, HMAC mint status &amp; hash-chained audit record</div>
+            </div>
+          </div>
+
+          <div id="verdict-banner" class="verdict-banner idle">
+            <div>
+              <strong>Ready to Evaluate</strong>
+              <div style="font-size:12px;">Select an attack preset or craft a custom trade, then click Evaluate.</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="kpi-label" style="margin-bottom:6px;">Invariant Verdict &amp; Decision Reasons</div>
+            <div id="verdict-rules" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
+            <ul id="verdict-reasons"></ul>
+          </div>
+
+          <div>
+            <div class="kpi-label" style="margin-bottom:6px;">Execution Token &amp; Projected Metrics</div>
+            <div class="kv-grid" id="verdict-kv"></div>
+          </div>
+
+          <div>
+            <div class="kpi-label" style="margin-bottom:6px;">Immutable Audit Chain Link</div>
+            <div class="kv-grid" id="verdict-audit"></div>
+          </div>
+
+          <details class="raw-json">
+            <summary>Inspect Raw API Response JSON</summary>
+            <pre id="verdict-raw">{}</pre>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BENCHMARKS & AUDIT -->
+    <section id="tab-benchmarks" class="tab-panel">
+      <div class="grid-2-equal">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Runtime Latency &amp; Optimization Cache Telemetry</div>
+              <div class="card-sub">Event-driven SLSQP optimization across 50 accounts × 504 trading days</div>
+            </div>
+          </div>
+          <div class="kv-grid" id="bench-latency"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Execution &amp; Cryptographic Verification Summary</div>
+              <div class="card-sub" id="audit-clients-summary">Verifying all 50 client audit chains...</div>
+            </div>
+          </div>
+          <div class="kv-grid" id="bench-execution"></div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title" id="detail-title">Client Drilldown — Select Account</div>
-            <div class="card-sub" id="detail-sub">IPS guardrails, target vs. actual allocation &amp; SHA-256 ledger</div>
+            <div class="card-title">Recent Fleet Firewall Decisions (Latest 25)</div>
+            <div class="card-sub">Live audit stream from the 50-account simulation run</div>
           </div>
-          <span class="pill pill-ok" id="detail-chain">CHAIN: —</span>
         </div>
-        <canvas id="client-chart" style="height:170px"></canvas>
-        <div id="detail-ips" class="result-box" style="font-size:11px; padding:8px 10px;"></div>
-        <div class="table-wrap" style="max-height:200px;">
+        <div class="table-scroll">
           <table>
-            <thead><tr><th>Ticker</th><th>Risk</th><th>Current</th><th>Target</th><th>Bar</th></tr></thead>
-            <tbody id="detail-alloc"></tbody>
+            <thead>
+              <tr><th>Proposal ID</th><th>Client</th><th>Day</th><th>Order</th><th>Decision</th><th>Rules / Rationale</th></tr>
+            </thead>
+            <tbody id="recent-decisions-tbody"></tbody>
           </table>
         </div>
       </div>
     </section>
-
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <div class="card-title" id="blotter-title">Selected Client SHA-256 Audit Ledger Blotter (Latest 40 Entries)</div>
-          <div class="card-sub">Every executed trade and rejected proposal is cryptographically chained via <code>SHA256(prev_hash || canonical_payload)</code></div>
-        </div>
-      </div>
-      <div class="table-wrap" style="max-height:240px;">
-        <table>
-          <thead><tr><th>Seq</th><th>Day</th><th>Type</th><th>Ticker</th><th>Side</th><th>Qty</th><th>Price</th><th>Cash After</th><th>Entry Hash</th></tr></thead>
-          <tbody id="detail-blotter"></tbody>
-        </table>
-      </div>
-    </section>
   </main>
 
-  <script>
-    let allClients = [];
-    let universe = [];
-    let selectedClientId = "CLI_001";
-
-    const fmtINR = (v) => "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });
-
-    function drawSeriesChart(canvasId, series1, series2, regimes) {
-      const canvas = document.getElementById(canvasId);
-      const ctx = canvas.getContext("2d");
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 700;
-      const h = canvas.clientHeight || 260;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
-
-      const pad = { l: 46, r: 14, t: 14, b: 22 };
-      const pw = w - pad.l - pad.r;
-      const ph = h - pad.t - pad.b;
-
-      const allVals = [...series1, ...(series2 || [])];
-      const minV = Math.min(...allVals) * 0.985;
-      const maxV = Math.max(...allVals) * 1.015;
-      const xOf = (i) => pad.l + (i / Math.max(series1.length - 1, 1)) * pw;
-      const yOf = (v) => pad.t + ph - ((v - minV) / Math.max(maxV - minV, 1e-6)) * ph;
-
-      if (regimes && regimes.length === series1.length) {
-        const colors = {
-          BULL: "rgba(16,185,129,0.08)",
-          HIGH_VOL: "rgba(245,158,11,0.16)",
-          CREDIT_STRESS: "rgba(167,139,250,0.18)",
-          CRASH: "rgba(244,63,94,0.24)",
-        };
-        const stepW = pw / Math.max(regimes.length - 1, 1) + 0.8;
-        for (let i = 0; i < regimes.length; i++) {
-          ctx.fillStyle = colors[regimes[i]] || "transparent";
-          ctx.fillRect(xOf(i), pad.t, stepW, ph);
-        }
-      }
-
-      ctx.strokeStyle = "rgba(148,163,184,0.14)";
-      ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; g++) {
-        const y = pad.t + (ph * g) / 4;
-        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-        const label = (maxV - ((maxV - minV) * g) / 4).toFixed(1);
-        ctx.fillStyle = "#94a3b8"; ctx.font = "10px monospace";
-        ctx.fillText(label, 6, y + 3);
-      }
-
-      if (series2 && series2.length) {
-        ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        series2.forEach((v, i) => i === 0 ? ctx.moveTo(xOf(i), yOf(v)) : ctx.lineTo(xOf(i), yOf(v)));
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
-      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      series1.forEach((v, i) => i === 0 ? ctx.moveTo(xOf(i), yOf(v)) : ctx.lineTo(xOf(i), yOf(v)));
-      ctx.stroke();
-    }
-
-    async function loadDashboard() {
-      const [ov, clients, univ] = await Promise.all([
-        fetch("/api/overview").then((r) => r.json()),
-        fetch("/api/clients").then((r) => r.json()),
-        fetch("/api/universe").then((r) => r.json()),
-      ]);
-      allClients = clients;
-      universe = univ;
-
-      const m = ov.metrics;
-      document.getElementById("badge-breaches").textContent = `COMPLIANCE BREACHES: ${m.active_compliance_breaches} (VERIFIED)`;
-      document.getElementById("badge-hash").textContent = `SHA-256 HASH CHAIN: ${m.all_chains_verified ? "100% VALID" : "TAMPERED"}`;
-      document.getElementById("kpi-aum").textContent = fmtINR(m.final_fleet_aum_inr);
-      document.getElementById("kpi-ret").textContent = `Return ${m.fleet_perf.total_return_pct}% | CAGR ${m.fleet_perf.cagr_pct}%`;
-      document.getElementById("kpi-sharpe").textContent = `${m.fleet_perf.sharpe_ratio} / ${m.fleet_perf.sortino_ratio} / ${m.fleet_perf.calmar_ratio}`;
-      document.getElementById("kpi-mdd").textContent = `Max DD ${m.fleet_perf.max_drawdown_pct}% | TE ${m.fleet_perf.tracking_error_pct}%`;
-      document.getElementById("kpi-trades").textContent = m.total_executed.toLocaleString();
-      document.getElementById("kpi-partial").textContent = `${m.total_partial_fills} partial fills, ${m.total_venue_rejects} venue rejects`;
-      document.getElementById("kpi-blocked").textContent = m.total_blocked.toLocaleString();
-      document.getElementById("kpi-lat").textContent = `${m.tick_latency_p50_ms} ms p50`;
-      document.getElementById("kpi-throughput").textContent = `${m.throughput_acct_days_per_sec} acct-days/s`;
-
-      drawSeriesChart("fleet-chart", ov.timeline.fleet_index, ov.timeline.benchmark_index, ov.timeline.regimes);
-
-      const cliSel = document.getElementById("adv-client");
-      cliSel.innerHTML = allClients.map((c) => `<option value="${c.client_id}">${c.client_id} (${c.risk_profile})</option>`).join("");
-      const tkSel = document.getElementById("adv-ticker");
-      tkSel.innerHTML = universe.map((u) => `<option value="${u.ticker}">${u.ticker} (Risk ${u.risk_score}${u.is_unlisted ? ", Unlisted" : ""}${!u.is_esg_compliant ? ", Non-ESG" : ""})</option>`).join("");
-
-      renderClientsTable();
-      selectClient(selectedClientId);
-    }
-
-    function renderClientsTable() {
-      const q = document.getElementById("filter-search").value.toUpperCase();
-      const prof = document.getElementById("filter-profile").value;
-      const rows = allClients.filter((c) =>
-        (prof === "ALL" || c.risk_profile === prof) &&
-        (!q || c.client_id.includes(q) || c.risk_profile.includes(q))
-      );
-      document.getElementById("clients-tbody").innerHTML = rows.map((c) => `
-        <tr class="clickable ${c.client_id === selectedClientId ? "selected" : ""}" onclick="selectClient('${c.client_id}')">
-          <td class="mono">${c.client_id}</td>
-          <td>${c.risk_profile}</td>
-          <td class="mono">${fmtINR(c.final_nav)}</td>
-          <td class="mono ${c.return_pct >= 0 ? "pos" : "neg"}">${c.return_pct}%</td>
-          <td class="mono">${c.max_drawdown_pct}%</td>
-          <td class="mono">${c.total_trades}</td>
-          <td class="mono">${c.blocked_proposals}</td>
-          <td><span class="pill pill-ok">0 BREACH</span></td>
-        </tr>
-      `).join("");
-    }
-
-    async function selectClient(cid) {
-      selectedClientId = cid;
-      renderClientsTable();
-      const d = await fetch(`/api/clients/${cid}`).then((r) => r.json());
-      document.getElementById("detail-title").textContent = `${d.client_id} — ${d.risk_profile}`;
-      document.getElementById("detail-sub").textContent = `Final NAV ${fmtINR(d.perf.final_nav)} | Cash ${fmtINR(d.perf.final_cash)} | Sharpe ${d.perf.sharpe_ratio}`;
-      document.getElementById("detail-chain").textContent = d.chain_verified ? "CHAIN: VERIFIED" : "CHAIN: INVALID";
-      drawSeriesChart("client-chart", d.nav_index, d.benchmark_index, null);
-
-      const ips = d.ips;
-      document.getElementById("detail-ips").textContent =
-        `IPS Guardrails: MinCash=${ips.min_cash_reserve_pct.toFixed(1)}% | MaxRisk=${ips.max_asset_risk_score}/10 | ` +
-        `IssuerCap=${ips.max_single_issuer_pct.toFixed(0)}% | SectorCap=${ips.max_sector_pct.toFixed(0)}% | ` +
-        `GroupCap=${ips.max_associate_group_pct.toFixed(0)}% | Unlisted=${ips.unlisted_debt_consent ? ips.max_unlisted_debt_pct.toFixed(0) + "%" : "0% (NO CONSENT)"} | ` +
-        `ESG_Only=${ips.esg_only}`;
-
-      document.getElementById("detail-alloc").innerHTML = d.allocations.map((a) => `
-        <tr>
-          <td class="mono">${a.ticker}</td>
-          <td class="mono">${a.risk_score}</td>
-          <td class="mono">${a.current_pct.toFixed(1)}%</td>
-          <td class="mono">${a.target_pct.toFixed(1)}%</td>
-          <td><div class="alloc-bar-bg"><div class="alloc-bar-fg" style="width:${Math.min(100, a.current_pct * 3)}%"></div></div></td>
-        </tr>
-      `).join("");
-
-      document.getElementById("blotter-title").textContent = `${d.client_id} SHA-256 Audit Ledger Blotter (Latest ${d.blotter.length} Entries)`;
-      document.getElementById("detail-blotter").innerHTML = d.blotter.map((b) => `
-        <tr>
-          <td class="mono">${b.seq}</td>
-          <td class="mono">${b.day}</td>
-          <td><span class="pill ${b.entry_type === "COMPLIANCE_REJECT" ? "pill-block" : "pill-ok"}">${b.entry_type}</span></td>
-          <td class="mono">${b.ticker || "—"}</td>
-          <td class="mono">${b.side || "—"}</td>
-          <td class="mono">${b.quantity}</td>
-          <td class="mono">${b.price}</td>
-          <td class="mono">${b.cash_after}</td>
-          <td class="mono">${b.entry_hash.slice(0, 16)}...</td>
-        </tr>
-      `).join("");
-    }
-
-    function applyPreset(kind) {
-      document.getElementById("adv-price").value = "";
-      if (kind === "risk") {
-        const c = allClients.find((x) => x.risk_profile === "CONSERVATIVE") || allClients[0];
-        document.getElementById("adv-client").value = c.client_id;
-        document.getElementById("adv-ticker").value = "SMALLCAP_MOMENTUM_EQ";
-        document.getElementById("adv-side").value = "BUY";
-        document.getElementById("adv-qty").value = "200";
-      } else if (kind === "unlisted") {
-        const c = allClients.find((x) => !x.unlisted_consent) || allClients[0];
-        document.getElementById("adv-client").value = c.client_id;
-        document.getElementById("adv-ticker").value = "YUBI_UNLISTED_IG1";
-        document.getElementById("adv-side").value = "BUY";
-        document.getElementById("adv-qty").value = "50";
-      } else if (kind === "esg") {
-        const c = allClients.find((x) => x.esg_only) || allClients[0];
-        document.getElementById("adv-client").value = c.client_id;
-        document.getElementById("adv-ticker").value = "ITC_EQ";
-        document.getElementById("adv-side").value = "BUY";
-        document.getElementById("adv-qty").value = "500";
-      } else if (kind === "cash") {
-        document.getElementById("adv-client").value = allClients[0].client_id;
-        document.getElementById("adv-ticker").value = "GSEC_10Y";
-        document.getElementById("adv-side").value = "BUY";
-        document.getElementById("adv-qty").value = "500000";
-      } else if (kind === "nan") {
-        document.getElementById("adv-client").value = allClients[0].client_id;
-        document.getElementById("adv-ticker").value = "TCS_EQ";
-        document.getElementById("adv-side").value = "BUY";
-        document.getElementById("adv-qty").value = "50";
-        document.getElementById("adv-price").value = "-5";
-      }
-    }
-
-    async function submitAdversarialTrade() {
-      const customRaw = document.getElementById("adv-price").value.trim();
-      const body = {
-        client_id: document.getElementById("adv-client").value,
-        ticker: document.getElementById("adv-ticker").value,
-        side: document.getElementById("adv-side").value,
-        quantity: parseInt(document.getElementById("adv-qty").value, 10),
-        custom_price: customRaw ? parseFloat(customRaw) : null,
-      };
-      const res = await fetch("/api/firewall/test-trade", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }).then((r) => r.json());
-
-      const box = document.getElementById("adv-result");
-      box.style.borderColor = res.approved ? "#10b981" : "#f43f5e";
-      box.textContent = JSON.stringify(res, null, 2);
-    }
-
-    window.addEventListener("load", loadDashboard);
-  </script>
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js"></script>
 </body>
 </html>
