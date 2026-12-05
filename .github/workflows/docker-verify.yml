@@ -1,4 +1,4 @@
-name: Docker Build and E2E Verification
+name: Docker & Cross-Platform Verification
 
 on:
   push:
@@ -33,3 +33,21 @@ jobs:
             echo "Runtime exceeded 180s ceiling!"
             exit 1
           fi
+
+  cross-platform-verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.13"
+
+      - name: Run universal single-command pipeline via uv
+        run: uv run --locked python -m src.main

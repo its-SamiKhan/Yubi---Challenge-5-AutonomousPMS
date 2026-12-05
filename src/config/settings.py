@@ -61,7 +61,7 @@ class SimulationSettings(BaseModel):
         description="Optional external OHLCV/price CSV or JSON path for out-of-sample evaluation",
     )
     report_output_path: Path = Field(
-        default=Path("reports/benchmark_report.json"),
+        default=Path("reports") / "benchmark_report.json",
         description="Destination path for machine-readable benchmark report",
     )
     host: str = Field(default="0.0.0.0")

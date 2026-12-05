@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -14,6 +15,22 @@ from src.analytics.reporter import export_report_json, render_rich_summary
 from src.config.settings import SimulationSettings
 from src.config.universe import build_default_universe
 from src.market.loader import load_market_from_file
+
+
+def _configure_utf8_console() -> None:
+    """Ensure UTF-8 console output on Windows (avoids cp1252 crashes on ₹ and Rich glyphs)."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, OSError, ValueError):
+                pass
+
+
+def _default_bind_host() -> str:
+    """Bind 0.0.0.0 inside containers; 127.0.0.1 locally for Windows/macOS friendliness."""
+    return "0.0.0.0" if Path("/.dockerenv").exists() else "127.0.0.1"
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -34,21 +51,23 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--report-out",
         type=Path,
-        default=Path("reports/benchmark_report.json"),
+        default=Path("reports") / "benchmark_report.json",
         help="Destination JSON report path",
     )
     parser.add_argument("--skip-tests", action="store_true", help="Skip pytest step during run")
     parser.add_argument("--serve", action="store_true", help="Launch FastAPI + Web UI server")
-    parser.add_argument("--host", type=str, default="0.0.0.0")
+    parser.add_argument("--host", type=str, default=_default_bind_host())
     parser.add_argument("--port", type=int, default=8000)
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_utf8_console()
     args = _parse_args(argv)
     if args.serve or args.mode == "serve":
         import uvicorn
 
+        print(f"Launching Yubi PMS Control Plane -> http://localhost:{args.port} (bind {args.host}:{args.port})")
         uvicorn.run("src.api.server:app", host=args.host, port=args.port, reload=False)
         return 0
 
@@ -58,7 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "run" and not args.skip_tests:
         print("[1/4] Running full pytest invariant, adversarial, Hypothesis, and stress suite...")
         t_test = time.perf_counter()
-        proc = subprocess.run([sys.executable, "-m", "pytest", "tests"], check=False)
+        env = dict(os.environ)
+        env.setdefault("PYTHONIOENCODING", "utf-8")
+        proc = subprocess.run([sys.executable, "-m", "pytest", "tests"], check=False, env=env)
         test_secs = round(time.perf_counter() - t_test, 3)
         pytest_summary = {"ran": True, "exit_code": proc.returncode, "wall_seconds": test_secs}
         if proc.returncode != 0:
