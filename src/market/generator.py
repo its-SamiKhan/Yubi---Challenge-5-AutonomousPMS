@@ -105,6 +105,15 @@ def generate_synthetic_market(
 
     prices_float = np.zeros((horizon_days + 1, n_assets), dtype=np.float64)
     prices_float[0] = np.array([float(s.initial_price) for s in specs], dtype=np.float64)
+    # Par accrual curve for fixed-income Ornstein-Uhlenbeck spread mean reversion
+    fi_classes = {
+        AssetClass.SOVEREIGN_BOND,
+        AssetClass.CORP_BOND_AAA,
+        AssetClass.CORP_BOND_AA,
+        AssetClass.UNLISTED_IG_DEBT,
+        AssetClass.LIQUID_CASH_FUND,
+    }
+    fi_par_curve = prices_float[0].copy()
 
     regimes: List[MarketRegime] = [MarketRegime.BULL]
     regime_idx = 0
@@ -126,39 +135,47 @@ def generate_synthetic_market(
         for i, ac in enumerate(asset_classes):
             if regime == MarketRegime.BULL:
                 if ac == AssetClass.EQUITY:
-                    mu_day[i] *= 1.15
+                    mu_day[i] *= 1.12
             elif regime == MarketRegime.HIGH_VOL:
-                sigma_day[i] *= 1.65 if ac == AssetClass.EQUITY else 1.25
+                sigma_day[i] *= 1.50 if ac == AssetClass.EQUITY else 1.20
                 if ac == AssetClass.EQUITY:
-                    mu_day[i] *= 0.40
+                    mu_day[i] *= 0.55
             elif regime == MarketRegime.CRASH:
                 if ac == AssetClass.EQUITY:
-                    mu_day[i] = -0.45 - 0.04 * (specs[i].risk_score - 5)
-                    sigma_day[i] *= 2.40
+                    mu_day[i] = -0.38 - 0.03 * (specs[i].risk_score - 5)
+                    sigma_day[i] *= 2.20
                 elif ac == AssetClass.GOLD:
-                    mu_day[i] = 0.22
-                    sigma_day[i] *= 1.30
-                elif ac == AssetClass.SOVEREIGN_BOND:
-                    mu_day[i] = 0.11
-                elif ac in (AssetClass.CORP_BOND_AA, AssetClass.UNLISTED_IG_DEBT):
-                    mu_day[i] = -0.06
-                    sigma_day[i] *= 1.80
-            elif regime == MarketRegime.CREDIT_STRESS:
-                if ac == AssetClass.UNLISTED_IG_DEBT:
-                    mu_day[i] = -0.14
-                    sigma_day[i] *= 2.30
-                elif ac in (AssetClass.CORP_BOND_AA, AssetClass.CORP_BOND_AAA):
-                    mu_day[i] = -0.04 if ac == AssetClass.CORP_BOND_AA else 0.03
-                    sigma_day[i] *= 1.90
-                elif ac == AssetClass.EQUITY:
-                    mu_day[i] = -0.10
-                    sigma_day[i] *= 1.50
+                    mu_day[i] = 0.18
+                    sigma_day[i] *= 1.25
                 elif ac == AssetClass.SOVEREIGN_BOND:
                     mu_day[i] = 0.095
+                elif ac in (AssetClass.CORP_BOND_AA, AssetClass.UNLISTED_IG_DEBT):
+                    mu_day[i] = 0.02
+                    sigma_day[i] *= 1.60
+            elif regime == MarketRegime.CREDIT_STRESS:
+                if ac == AssetClass.UNLISTED_IG_DEBT:
+                    mu_day[i] = 0.01
+                    sigma_day[i] *= 1.90
+                elif ac in (AssetClass.CORP_BOND_AA, AssetClass.CORP_BOND_AAA):
+                    mu_day[i] = 0.03 if ac == AssetClass.CORP_BOND_AA else 0.06
+                    sigma_day[i] *= 1.60
+                elif ac == AssetClass.EQUITY:
+                    mu_day[i] *= 0.65
+                    sigma_day[i] *= 1.35
+                elif ac == AssetClass.SOVEREIGN_BOND:
+                    mu_day[i] = 0.088
 
         z = rng.standard_normal(n_assets)
         eps = chol @ z
         log_ret = (mu_day - 0.5 * sigma_day ** 2) * dt + sigma_day * sqrt_dt * eps
+
+        # Mean-reverting spread pull for fixed-income instruments so bond prices track coupon accrual realistically
+        for i, ac in enumerate(asset_classes):
+            if ac in fi_classes:
+                fi_par_curve[i] *= np.exp(base_mu[i] * dt)
+                spread_dev = np.log(max(prices_float[day - 1, i], 1.0) / fi_par_curve[i])
+                kappa = 2.0 if ac == AssetClass.LIQUID_CASH_FUND else 1.4
+                log_ret[i] -= kappa * spread_dev * dt
 
         # Explicit stress shock (e.g. -35% crash over 5 trading days)
         if crash_shock_day is not None and crash_shock_day <= day < crash_shock_day + 5:

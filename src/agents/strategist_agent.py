@@ -162,16 +162,18 @@ class StrategistAgent:
         # Clip w0 inside bounds
         w0 = np.clip(w0, 0.0, np.array([ub for _, ub in bounds]))
         lam = ips.risk_aversion
-        turnover_pen = 0.85 if signal.day > 0 else 0.0
+        turnover_pen = 0.28 if signal.day > 0 else 0.0
+        div_reg = 0.04  # Mild L2 weight-concentration regularization for diversified risk parity
 
         def obj(w: np.ndarray) -> float:
             ret = float(np.dot(w, sub_mu))
             var = float(w @ sub_cov @ w)
             turn = float(np.sum((w - w_prev) ** 2))
-            return -ret + 0.5 * lam * var + turnover_pen * turn
+            conc = float(np.sum(w ** 2))
+            return -ret + 0.5 * lam * var + turnover_pen * turn + div_reg * conc
 
         def grad(w: np.ndarray) -> np.ndarray:
-            return -sub_mu + lam * (sub_cov @ w) + 2.0 * turnover_pen * (w - w_prev)
+            return -sub_mu + lam * (sub_cov @ w) + 2.0 * turnover_pen * (w - w_prev) + 2.0 * div_reg * w
 
         res = minimize(
             obj,

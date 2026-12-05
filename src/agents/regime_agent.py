@@ -52,6 +52,8 @@ class RegimeAgent:
         self._price_history: List[np.ndarray] = []
         self._return_history: List[np.ndarray] = []
         self._current_regime = MarketRegime.BULL
+        self._pending_regime: MarketRegime | None = None
+        self._pending_streak: int = 0
 
     def step(self, day: int, prices: Dict[str, Decimal]) -> RegimeSignal:
         """Observe day's prices (ignoring corrupt/non-positive entries) and emit RegimeSignal."""
@@ -116,15 +118,35 @@ class RegimeAgent:
             credit_spread_15d = cred_cum - gsec_cum
 
         prev_regime = self._current_regime
-        # Distinguish active crash from post-trough recovery so portfolios don't stay stuck in cash
+        # Candidate regime detection with hysteresis confirmation window to prevent whipsaw
         if eq_ret_5d <= -0.065 or eq_ret_15d <= -0.10 or (eq_dd_60d <= -0.14 and eq_ret_10d < -0.01):
-            new_regime = MarketRegime.CRASH
+            candidate = MarketRegime.CRASH
         elif credit_spread_15d <= -0.012 or (prev_regime == MarketRegime.CREDIT_STRESS and credit_spread_15d <= -0.007):
-            new_regime = MarketRegime.CREDIT_STRESS
-        elif eq_vol_20d >= 0.230:
-            new_regime = MarketRegime.HIGH_VOL
+            candidate = MarketRegime.CREDIT_STRESS
+        elif eq_vol_20d >= 0.220 or (prev_regime == MarketRegime.HIGH_VOL and eq_vol_20d >= 0.195):
+            candidate = MarketRegime.HIGH_VOL
         else:
-            new_regime = MarketRegime.BULL
+            candidate = MarketRegime.BULL
+
+        if candidate == prev_regime:
+            self._pending_regime = None
+            self._pending_streak = 0
+            new_regime = prev_regime
+        else:
+            # Enter CRASH immediately on acute shock; require 3 consecutive days for all other transitions
+            required_days = 1 if candidate == MarketRegime.CRASH else 3
+            if self._pending_regime == candidate:
+                self._pending_streak += 1
+            else:
+                self._pending_regime = candidate
+                self._pending_streak = 1
+
+            if self._pending_streak >= required_days:
+                new_regime = candidate
+                self._pending_regime = None
+                self._pending_streak = 0
+            else:
+                new_regime = prev_regime
 
         self._current_regime = new_regime
 
@@ -133,17 +155,17 @@ class RegimeAgent:
         for i, s in enumerate(self.specs):
             if new_regime == MarketRegime.CRASH:
                 if s.asset_class == AssetClass.EQUITY:
-                    mu_adj[i] *= 0.25
+                    mu_adj[i] *= 0.45
                 elif s.asset_class in (AssetClass.SOVEREIGN_BOND, AssetClass.GOLD, AssetClass.LIQUID_CASH_FUND):
-                    mu_adj[i] += 0.025
+                    mu_adj[i] += 0.02
             elif new_regime == MarketRegime.CREDIT_STRESS:
                 if s.asset_class in (AssetClass.UNLISTED_IG_DEBT, AssetClass.CORP_BOND_AA):
-                    mu_adj[i] *= 0.45
+                    mu_adj[i] *= 0.65
                 elif s.asset_class in (AssetClass.SOVEREIGN_BOND, AssetClass.LIQUID_CASH_FUND):
-                    mu_adj[i] += 0.015
+                    mu_adj[i] += 0.012
             elif new_regime == MarketRegime.HIGH_VOL:
                 if s.asset_class == AssetClass.EQUITY:
-                    mu_adj[i] *= 0.78
+                    mu_adj[i] *= 0.88
 
         return RegimeSignal(
             day=day,

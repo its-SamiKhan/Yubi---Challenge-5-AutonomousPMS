@@ -35,6 +35,7 @@ class BenchmarkMetrics:
     num_clients: int
     horizon_days: int
     account_days: int
+    risk_free_rate_pct: float
     initial_fleet_aum_inr: float
     final_fleet_aum_inr: float
     fleet_perf: PortfolioPerfMetrics
@@ -174,6 +175,7 @@ def compute_fleet_metrics(
         num_clients=len(result.client_summaries),
         horizon_days=result.market.horizon_days,
         account_days=acct_days,
+        risk_free_rate_pct=round(RISK_FREE_ANNUAL * 100.0, 2),
         initial_fleet_aum_inr=round(result.fleet_nav_series[0], 2),
         final_fleet_aum_inr=round(result.fleet_nav_series[-1], 2),
         fleet_perf=perf,

@@ -42,7 +42,7 @@ def render_rich_summary(metrics: BenchmarkMetrics, report_path: Path, total_e2e_
     perf.add_row("Final Fleet AUM (INR)", f"₹{metrics.final_fleet_aum_inr:,.2f}")
     perf.add_row("Fleet Total Return / CAGR", f"{metrics.fleet_perf.total_return_pct:.2f}% / {metrics.fleet_perf.cagr_pct:.2f}%")
     perf.add_row("Benchmark Return (50/50 Index)", f"{metrics.benchmark_return_pct:.2f}%")
-    perf.add_row("Sharpe / Sortino / Calmar", f"{metrics.fleet_perf.sharpe_ratio:.3f} / {metrics.fleet_perf.sortino_ratio:.3f} / {metrics.fleet_perf.calmar_ratio:.3f}")
+    perf.add_row(f"Sharpe / Sortino / Calmar (rf={metrics.risk_free_rate_pct:.1f}%)", f"{metrics.fleet_perf.sharpe_ratio:.3f} / {metrics.fleet_perf.sortino_ratio:.3f} / {metrics.fleet_perf.calmar_ratio:.3f}")
     perf.add_row("Max Drawdown / Tracking Error", f"{metrics.fleet_perf.max_drawdown_pct:.2f}% / {metrics.fleet_perf.tracking_error_pct:.2f}%")
     perf.add_row("Executed Trades (Partial / Reject)", f"{metrics.total_executed:,} ({metrics.total_partial_fills} / {metrics.total_venue_rejects})")
     perf.add_row("Blocked Unsuitable Proposals", f"{metrics.total_blocked:,}")
