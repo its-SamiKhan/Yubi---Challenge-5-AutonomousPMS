@@ -1,0 +1,3 @@
+"""Autonomous Multi-Agent Portfolio Management System (Yubi Problem 5)."""
+
+__version__ = "1.0.0"
