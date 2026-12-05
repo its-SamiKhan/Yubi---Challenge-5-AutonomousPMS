@@ -144,9 +144,10 @@ class RebalanceAgent:
                         )
                     )
 
-        # Only run full target-weight rebalance on day 0, periodic interval, or regime shift
+        # Only run full target-weight rebalance on day 0, periodic interval, or stress regime shifts
+        is_stress_shift = regime_changed and regime in (MarketRegime.CRASH, MarketRegime.CREDIT_STRESS)
         is_rebalance_day = (
-            day == 0 or regime_changed or (day % self.settings.rebalance_interval_days == 0)
+            day == 0 or is_stress_shift or (day % self.settings.rebalance_interval_days == 0)
         )
         if not is_rebalance_day:
             return proposals
@@ -277,5 +278,63 @@ class RebalanceAgent:
                 proj_group[spec.associate_group] = proj_group.get(spec.associate_group, ZERO) + worst_notional
             if spec.is_unlisted:
                 proj_unlisted += worst_notional
+
+        # 4. Idle Cash Sweep: route excess cash above min_cash_reserve_pct + 1% buffer into LIQUID_ETF / GSEC_10Y
+        sweep_buffer = q_money(Decimal("0.01") * nav)
+        sweepable_cash = max(ZERO, available_cash - sweep_buffer)
+        if sweepable_cash >= self.settings.min_order_notional_inr and turnover_budget >= self.settings.min_order_notional_inr:
+            for sweep_ticker in ("LIQUID_ETF", "GSEC_10Y"):
+                if sweepable_cash < self.settings.min_order_notional_inr or turnover_budget < self.settings.min_order_notional_inr:
+                    break
+                if sweep_ticker not in self.universe or sweep_ticker in ips.restricted_tickers:
+                    continue
+                if any(p.ticker == sweep_ticker for p in proposals):
+                    continue
+                spec = self.universe[sweep_ticker]
+                if spec.sector in ips.excluded_sectors or spec.risk_score > ips.max_asset_risk_score:
+                    continue
+                px = prices.get(sweep_ticker, ZERO)
+                if px <= ZERO or not px.is_finite():
+                    continue
+
+                cap_room = q_money(ips.max_sector_pct * Decimal("0.98") * nav) - proj_sector.get(spec.sector, ZERO)
+                if not spec.is_sovereign:
+                    issuer_room = q_money(ips.max_single_issuer_pct * Decimal("0.98") * nav) - proj_issuer.get(spec.issuer, ZERO)
+                    gcap = min(ips.max_associate_group_pct, Decimal("0.25"))
+                    group_room = q_money(gcap * Decimal("0.98") * nav) - proj_group.get(spec.associate_group, ZERO)
+                    cap_room = min(cap_room, issuer_room, group_room)
+                budget = min(sweepable_cash, turnover_budget, max(ZERO, cap_room))
+                if budget < self.settings.min_order_notional_inr:
+                    continue
+
+                worst_px = q_money(px * slip_mult)
+                lot = Decimal(spec.lot_size)
+                qty = Decimal(int((budget * Decimal("0.995") / worst_px) // lot)) * lot
+                if qty <= 0 or q_money(qty * px) < self.settings.min_order_notional_inr:
+                    continue
+                worst_notional = q_money(qty * worst_px)
+                worst_fee = compute_worst_case_fees(worst_notional, spec, self.settings)
+                total_cost = worst_notional + worst_fee
+                if total_cost > sweepable_cash:
+                    continue
+
+                proposals.append(
+                    OrderProposal(
+                        proposal_id=self._next_prop_id(ips.client_id, day),
+                        client_id=ips.client_id,
+                        day=day,
+                        ticker=sweep_ticker,
+                        side=OrderSide.BUY,
+                        quantity=qty,
+                        proposed_by="RebalanceAgent",
+                        reason=f"Idle cash sweep into {sweep_ticker}",
+                    )
+                )
+                sweepable_cash -= total_cost
+                turnover_budget = max(ZERO, turnover_budget - worst_notional)
+                proj_sector[spec.sector] = proj_sector.get(spec.sector, ZERO) + worst_notional
+                if not spec.is_sovereign:
+                    proj_issuer[spec.issuer] = proj_issuer.get(spec.issuer, ZERO) + worst_notional
+                    proj_group[spec.associate_group] = proj_group.get(spec.associate_group, ZERO) + worst_notional
 
         return proposals

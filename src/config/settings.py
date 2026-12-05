@@ -16,12 +16,12 @@ class SimulationSettings(BaseModel):
     horizon_days: int = Field(default=504, ge=1, le=5040, description="Trading days (2 years = 504)")
     num_clients: int = Field(default=50, ge=1, le=1000, description="Number of client accounts")
     rebalance_interval_days: int = Field(
-        default=10,
+        default=15,
         ge=1,
         description="Periodic optimization cadence in trading days (event-driven triggers also run)",
     )
     drift_tolerance_pct: Decimal = Field(
-        default=Decimal("0.035"),
+        default=Decimal("0.045"),
         description="Absolute weight drift band before rebalance proposal",
     )
     min_order_notional_inr: Decimal = Field(

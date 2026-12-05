@@ -56,10 +56,14 @@ class StrategistAgent:
         rebalance interval, or explicit `force_recompute` (IPS downgrade / breach cure).
         """
         is_periodic = signal.day % self.settings.rebalance_interval_days == 0
+        is_stress_shift = signal.regime_changed and signal.regime in (
+            MarketRegime.CRASH,
+            MarketRegime.CREDIT_STRESS,
+        )
         if (
             not force_recompute
             and ips.client_id in self._cached_targets
-            and not signal.regime_changed
+            and not is_stress_shift
             and not is_periodic
             and signal.day > 0
         ):
@@ -162,7 +166,7 @@ class StrategistAgent:
         # Clip w0 inside bounds
         w0 = np.clip(w0, 0.0, np.array([ub for _, ub in bounds]))
         lam = ips.risk_aversion
-        turnover_pen = 0.28 if signal.day > 0 else 0.0
+        turnover_pen = 0.60 if signal.day > 0 else 0.0
         div_reg = 0.04  # Mild L2 weight-concentration regularization for diversified risk parity
 
         def obj(w: np.ndarray) -> float:

@@ -150,22 +150,22 @@ class RegimeAgent:
 
         self._current_regime = new_regime
 
-        # Institutional tactical tilts: trim risk smoothly in stress without panic whipsaw
+        # Institutional tactical tilts: moderate risk smoothly in stress without liquidating 100% of equities at the trough
         mu_adj = self._base_mu.copy()
         for i, s in enumerate(self.specs):
             if new_regime == MarketRegime.CRASH:
                 if s.asset_class == AssetClass.EQUITY:
-                    mu_adj[i] *= 0.45
+                    mu_adj[i] *= 0.78
                 elif s.asset_class in (AssetClass.SOVEREIGN_BOND, AssetClass.GOLD, AssetClass.LIQUID_CASH_FUND):
-                    mu_adj[i] += 0.02
+                    mu_adj[i] += 0.015
             elif new_regime == MarketRegime.CREDIT_STRESS:
                 if s.asset_class in (AssetClass.UNLISTED_IG_DEBT, AssetClass.CORP_BOND_AA):
-                    mu_adj[i] *= 0.65
+                    mu_adj[i] *= 0.72
                 elif s.asset_class in (AssetClass.SOVEREIGN_BOND, AssetClass.LIQUID_CASH_FUND):
-                    mu_adj[i] += 0.012
+                    mu_adj[i] += 0.010
             elif new_regime == MarketRegime.HIGH_VOL:
                 if s.asset_class == AssetClass.EQUITY:
-                    mu_adj[i] *= 0.88
+                    mu_adj[i] *= 0.92
 
         return RegimeSignal(
             day=day,
