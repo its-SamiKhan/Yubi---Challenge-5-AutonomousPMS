@@ -2,7 +2,7 @@
 **Candidate Name:** Sami Khan
 **Institution & Roll Identifier:** VIT Bhopal | 23BCE11116
 **GitHub Repository Link:** https://github.com/its-SamiKhan/Yubi---Challenge-5-AutonomousPMS
-**Target Commit Hash:** [TO_BE_FILLED_AT_FREEZE]
+**Target Commit Hash:** 99d61a3e4183fb3529d7f1c94955f0bab39a9d1f
 
 ## 1. Problem Definition
 Institutional wealth platforms must manage heterogeneous portfolios across shifting regimes without violating client Investment Policy Statements (IPS) or statutory mandates. Under SEBI (Portfolio Managers) Regulations, 2026, managers enforce a ₹50 lakh minimum corpus, 10% unlisted investment-grade debt ceiling (0% without consent), and 25% associate/group cap. This system manages 50 distinct accounts over 504 trading days (25,200 account-days) with zero breaches, zero unsuitable trades, exact conservation, and deterministic reproducibility.
@@ -28,13 +28,13 @@ The firewall enforces 12 invariants: (1) cash reserve floor (`25 bps` slippage +
 
 ## 6. Empirical Benchmarks & Performance Metrics
 Baseline run on Python 3.13 (`seed=42`, Indian 91-day T-bill risk-free rate `rf=6.0%` p.a., 16 assets, 50 accounts × 504 days):
-- **Suite & Runtime:** `18/18` pytest tests pass in `18.50s`; full `make run` finishes in **`47.69s`** (`50×504` simulation: `7.979s`, `3,158.1 acct-days/s`).
-- **Fleet Financials:** AUM `₹2,757.07M` → `₹3,257.96M` (`+18.17%` / `8.70%` CAGR vs. `27.73%` 50/50 index), Sharpe `0.385`, Sortino `0.559`, Calmar `0.971`, Max DD **`-8.97%`** (vs. `-11.53%` benchmark), Tracking Error `3.15%`. Out-of-sample checks (`0` breaches): `seed=101` (`+7.88%`, `-5.52%` DD vs. `-7.89%` bench), `seed=777` (`+48.96%`, `1.724` Sharpe, `4.581` Calmar, `-4.81%` DD).
-- **Compliance & Latency:** `2,717` trades (`50` partial fills), `84` blocked proposals, **`0` active breaches**, `100%` hash chains verified; tick latency `p50/p95/p99 = 3.23 / 109.25 / 152.42 ms`; `2,900` SLSQP solves vs. `22,350` cache hits (`88.5%` hit rate).
-- **10× Scale (`500` accounts × `100` days):** `20.793s` (`2,404.7 acct-days/s`, `0` breaches).
+- **Suite & Runtime:** `18/18` pytest tests pass in `18.55s`; full `make run` finishes in **`47.555s`** (`50×504` simulation: `7.931s`, `3,177.2 acct-days/s`).
+- **Fleet Financials:** AUM `₹2,757.07M` → `₹3,260.57M` (`+18.26%` / `8.75%` CAGR vs. `27.04%` 50/50 index), Sharpe `0.387`, Sortino `0.564`, Calmar `1.002`, Max DD **`-8.73%`**, Tracking Error `3.07%`. Out-of-sample checks (`0` breaches): `seed=101` (`+7.67%`, `-5.46%` DD vs. `-7.97%` bench), `seed=777` (`+48.68%`, `1.719` Sharpe, `4.577` Calmar, `-4.79%` DD).
+- **Compliance & Latency:** `2,711` trades (`50` partial fills), `63` blocked proposals, **`0` active breaches**, `100%` hash chains verified; tick latency `p50/p95/p99 = 3.16 / 105.04 / 152.80 ms`; `3,000` SLSQP solves vs. `22,250` cache hits (`88.1%` hit rate).
+- **10× Scale (`500` accounts × `100` days):** `20.673s` (`2,418.6 acct-days/s`, `0` breaches).
 
 ## 7. Trade-Off Analysis & Scalability Limits
-Exact `Decimal` accounting and per-client SLSQP trade raw throughput for mathematical precision and individual IPS fidelity, mitigated by event-driven caching (`3.23ms` p50 tick). At `10×` scale (`500` accounts), synchronized rebalance ticks drive `p99` spikes (`152.42ms`; `20.793s` total). Remediation: shard per-client optimizations across `ProcessPoolExecutor` workers or batch identical IPS archetypes.
+Exact `Decimal` accounting and per-client SLSQP trade raw throughput for mathematical precision and individual IPS fidelity, mitigated by event-driven caching (`3.16ms` p50 tick). At `10×` scale (`500` accounts), synchronized rebalance ticks drive `p99` spikes (`152.80ms`; `20.673s` total). Remediation: shard per-client optimizations across `ProcessPoolExecutor` workers or batch identical IPS archetypes.
 
 ## 8. AI Assistance Audit Log (Mandatory)
 Built with **Google Antigravity** (Gemini). In Phase 4, `tests/test_invariants.py` caught **6 active cash-reserve breaches** (e.g., `CLI_039` Day 260 cash at `1.88% < 3.00%`). **Diagnosis:** `evaluate_batch()` sorted `SELL`s before `BUY`s in one unexecuted batch and credited 100% of `min_net_proceeds` into `working_state.cash`; when illiquid unlisted-debt `SELL`s received `PARTIAL_FILL`s (`~65%`) from `ExecutionSimulator`, settled cash fell short while approved `BUY`s filled 100%. **Fix:** Introduced **Two-Phase Tick Settlement** in `PortfolioOrchestrator` (settle `SELL`s into `AuditLedger` before validating `BUY`s) and disabled pre-crediting unsettled `SELL` cash in `evaluate_batch()`, cutting active breaches from 6 to **0**.
