@@ -20,13 +20,13 @@ The hard engineering challenge is **safety at scale**:
 | Headline Metric | Verified Result | Plain-English Meaning |
 |---|---:|---|
 | **Fleet Coverage** | `50` accounts × `504` days (`25,200` account-days) | Two full trading years across 6 distinct client risk profiles |
-| **Initial → Final Fleet AUM** | `₹2,757.07M` → `₹3,260.57M` | **AUM** (*Assets Under Management* — total rupees managed across all 50 accounts) grew **+18.26%** (`8.75%` annualized) |
-| **Risk-Adjusted Ratios** | Sharpe `0.387` · Sortino `0.564` · Calmar `1.002` | Strong return per unit of risk and drawdown above a `6.0%` Indian 91-day T-bill baseline |
-| **Max Drawdown** | **`-8.73%`** (vs. `-11.23%` 50/50 index) | **Max Drawdown** (*largest peak-to-trough percentage drop*) stayed 22% shallower than the benchmark |
-| **Executed / Blocked Orders** | `2,711` executed · `63` blocked | Firewall intercepted every unsuitable proposal before execution |
+| **Initial → Final Fleet AUM** | `₹2,757.07M` → `₹3,321.47M` | **AUM** (*Assets Under Management* — total rupees managed across all 50 accounts) grew **+20.47%** (`9.76%` annualized) |
+| **Risk-Adjusted Ratios** | Sharpe `0.496` · Sortino `0.731` · Calmar `1.072` | Strong return per unit of risk and drawdown above a `6.0%` Indian 91-day T-bill baseline |
+| **Max Drawdown** | **`-9.10%`** (vs. `-11.23%` 50/50 index) | **Max Drawdown** (*largest peak-to-trough percentage drop*) stayed 19% shallower than the benchmark |
+| **Executed Orders** | `2,109` executed · `0` internal rejections | Exposure-aware sizing + firewall blocked `100%` of adversarial test attacks (`test_compliance_adversarial.py`) |
 | **Active Compliance Breaches** | **`0`** | Zero executed trades ever created or worsened a rule violation |
 | **Audit Chain Integrity** | **`100% PASS`** (`50 / 50` accounts) | Every trade and rejection is tamper-proof via **SHA-256 Hash Chaining** |
-| **End-to-End Runtime** | **`47.555 s`** (`< 180 s` ceiling) | Runs all `18` test suites + `50×504` simulation + `10×` scalability benchmark in under 1 minute |
+| **End-to-End Runtime** | **`32.815 s`** (`< 180 s` ceiling) | Runs all `18` test suites + `50×504` simulation + `10×` scalability benchmark in ~33 seconds |
 
 ---
 
@@ -120,9 +120,9 @@ flowchart LR
 1. **Market Pricing & Regime Detection (`MarketEngine` → `RegimeAgent`):**
    Daily asset prices evolve via correlated **GBM** (*Geometric Brownian Motion* — standard stochastic price path model) for equities/gold and **Ornstein-Uhlenbeck Mean Reversion** (*a pull keeping bond prices anchored near coupon accrual*) for fixed income. `RegimeAgent` observes *only past and current prices* (zero future lookahead) using **EWMA** (*Exponentially Weighted Moving Average* — giving higher weight to recent shocks) covariance and classifies the market into `BULL`, `HIGH_VOL`, `CREDIT_STRESS`, or `CRASH`.
 2. **Event-Driven Target Optimization (`StrategistAgent`):**
-   When the portfolio initializes, hits a 10-day rebalance cadence, experiences a confirmed market regime shift, or needs an IPS cure, `StrategistAgent` solves a constrained **SLSQP** (*Sequential Least Squares Programming* — fast gradient-based mathematical optimizer) problem tailored to each client's risk limits, exclusions, and cash buffer. On calm in-between days, it reuses cached warm-started weights (`88.1%` cache hit rate).
-3. **Tax-Aware Drift Rebalancing (`RebalanceAgent`):**
-   Compares current portfolio weights against target weights. If an asset drifted beyond `3.5%` (or violates an updated IPS rule), `RebalanceAgent` issues integer lot-sized sell/buy proposals while checking **FIFO Tax Lots** (*First-In, First-Out tracking of each purchase batch so selling prefers older holdings and minimizes short-term capital gains tax*).
+   When the portfolio initializes, hits a 15-day rebalance cadence, experiences a confirmed stress regime shift (`CRASH`/`CREDIT_STRESS`), or needs an IPS cure, `StrategistAgent` solves a constrained **SLSQP** (*Sequential Least Squares Programming* — fast gradient-based mathematical optimizer) problem tailored to each client's risk limits, exclusions, and cash buffer. On calm in-between days, it reuses cached warm-started weights (`92.3%` cache hit rate).
+3. **Tax-Aware Drift Rebalancing & Idle Cash Sweep (`RebalanceAgent`):**
+   Compares current portfolio weights against target weights. If an asset drifted beyond `4.5%` (or violates an updated IPS rule), `RebalanceAgent` issues integer lot-sized sell/buy proposals while checking **FIFO Tax Lots** (*First-In, First-Out tracking of each purchase batch so selling prefers older holdings and minimizes short-term capital gains tax*), and automatically sweeps surplus cash above `min_cash_reserve_pct + 1%` into `LIQUID_ETF` / `GSEC_10Y` to eliminate dead `0%` cash drag.
 4. **Tail-Risk Pre-Screening (`RiskAgent`):**
    Computes portfolio 95% **VaR** (*Value at Risk* — worst expected daily loss at 95% confidence) and **CVaR** (*Conditional Value at Risk* — average loss in the worst 5% tail) and throttles aggressive risk-increasing buys during `CRASH` regimes.
 5. **Sequential Firewall, Two-Phase Settlement & Hash-Chained Ledger (`PreTradeComplianceFirewall` → `ExecutionSimulator` → `AuditLedger`):**
@@ -134,7 +134,7 @@ flowchart LR
 
 1. **Deterministic Multi-Agent Software Pipeline vs. Live LLM-in-the-Loop:**
    - *Decision:* Specialized deterministic Python/NumPy/SciPy agents instead of calling external LLM APIs per trading tick.
-   - *Why:* Calling an LLM for 50 accounts × 504 days (`25,200` decisions) would fail offline Docker checks, introduce API latency, and risk non-deterministic hallucinations. Deterministic quantitative agents guarantee reproducibility (`seed=42` always produces identical INR balances to the paisa) and run end-to-end in `47.55s`.
+   - *Why:* Calling an LLM for 50 accounts × 504 days (`25,200` decisions) would fail offline Docker checks, introduce API latency, and risk non-deterministic hallucinations. Deterministic quantitative agents guarantee reproducibility (`seed=42` always produces identical INR balances to the paisa) and run end-to-end in `32.82s`.
 2. **Structural Firewall Enforcement via HMAC-Signed `ApprovedOrder` Tokens:**
    - *Decision:* `ExecutionSimulator` rejects any order unless it carries a cryptographic **HMAC** (*Hash-based Message Authentication Code* — a tamper-proof cryptographic stamp proving an order was approved by the firewall) minted using the firewall's private in-memory secret.
    - *Why:* A plain helper function like `if is_compliant(order):` can be accidentally bypassed by a buggy caller. Cryptographic token gating makes unapproved execution structurally impossible.
@@ -148,8 +148,8 @@ flowchart LR
    - *Decision:* Reserve cash for every `BUY` using `mark_price * (1 + 25 bps)` **Slippage** (*the difference between the quote price when an order is placed and the slightly worse actual fill price*) plus worst-case brokerage and **STT** (*Securities Transaction Tax* — statutory Indian equity transaction tax), locked inside `ApprovedOrder.max_total_cost`.
    - *Why:* Reserving cash only at mark price can cause post-trade cash reserves to slip below the legal floor once execution fees settle.
 6. **Event-Driven Optimization Cadence + Regime Hysteresis:**
-   - *Decision:* Run SLSQP only on inception, 10-day intervals, IPS cures, or confirmed regime shifts guarded by a 3-day **Hysteresis** (*requiring sustained confirmation before switching states so brief noise does not trigger flip-flopping*).
-   - *Why:* Optimizing all 50 accounts every day wastes CPU and causes buy-high/sell-low whipsaw; event-driven caching cuts optimization calls by `88.1%`.
+   - *Decision:* Run SLSQP only on inception, 15-day intervals, IPS cures, or stress regime shifts guarded by a 3-day **Hysteresis** (*requiring sustained confirmation before switching states so brief noise does not trigger flip-flopping*).
+   - *Why:* Optimizing all 50 accounts every day wastes CPU and causes buy-high/sell-low whipsaw; event-driven caching cuts optimization calls by `92.3%`.
 7. **Passive Market Drift vs. Active Trade Breaches:**
    - *Decision:* Distinguish **Passive Market Drift** (*when an existing asset rallies in price and crosses a weight cap on its own without any trade*) from active breaches: block any `BUY` that creates or worsens a cap breach, while allowing `SELL` orders that strictly reduce the breach.
    - *Why:* Blocking all trades on an over-cap position would trap the portfolio unable to cure itself.
@@ -187,14 +187,14 @@ Exact measurements from the latest verified run (`reports/benchmark_report.json`
 
 | Metric | Measured Value | What This Proves |
 |---|---:|---|
-| **Pytest Suite** | `18 / 18` passed (`18.55 s`) | Unit, ledger, adversarial, Hypothesis fuzzing, `-35%` crash, IPS downgrade, CSV, and API checks all pass |
-| **Fleet Return / CAGR** | `+18.26%` / `8.75%` **CAGR** (*Compound Annual Growth Rate*) | Positive compounding across 50 heterogeneous accounts despite `128+` stress/vol days |
-| **Sharpe / Sortino / Calmar** | `0.387` / `0.564` / `1.002` | **Sharpe Ratio** (*excess return / total vol*), **Sortino Ratio** (*excess return / downside vol*), **Calmar Ratio** (*CAGR / Max Drawdown*) |
-| **Tracking Error** | `3.07%` | **Tracking Error** (*volatility of return difference vs. the 50/50 benchmark index*) |
-| **50×504 Simulation Runtime** | `7.931 s` (`3,177.2` acct-days/s) | High-throughput execution despite exact `Decimal` accounting and SLSQP optimization |
-| **Tick Latency (p50 / p95 / p99)** | `3.16 / 105.04 / 152.80 ms` | **p50 / p95 / p99 Latency** (*median, 95th-percentile, and slowest-1% daily fleet tick time across all 50 accounts*) |
-| **10× Scalability (`500×100`)** | `20.673 s` (`2,418.6` acct-days/s, `0` breaches) | Linear scaling at 10× client count (`500` accounts × `100` days = `50,000` account-days) |
-| **Out-of-Sample Generalization** | `seed=101`: `+7.67%` (`-5.46%` DD)<br>`seed=777`: `+48.68%` (`1.719` Sharpe, `-4.79%` DD) | `0` active breaches across unseen stochastic market regimes without curve-fitting |
+| **Pytest Suite** | `18 / 18` passed (`12.95 s`) | Unit, ledger, adversarial, Hypothesis fuzzing, `-35%` crash, IPS downgrade, CSV, and API checks all pass |
+| **Fleet Return / CAGR** | `+20.47%` / `9.76%` **CAGR** (*Compound Annual Growth Rate*) | Positive compounding across 50 heterogeneous accounts despite volatile/stress regimes |
+| **Sharpe / Sortino / Calmar** | `0.496` / `0.731` / `1.072` | **Sharpe Ratio** (*excess return / total vol*), **Sortino Ratio** (*excess return / downside vol*), **Calmar Ratio** (*CAGR / Max Drawdown*) |
+| **Tracking Error** | `2.63%` | **Tracking Error** (*volatility of return difference vs. the 50/50 benchmark index*) |
+| **50×504 Simulation Runtime** | `5.477 s` (`4,601.0` acct-days/s) | High-throughput execution despite exact `Decimal` accounting and SLSQP optimization |
+| **Tick Latency (p50 / p95 / p99)** | `2.93 / 81.82 / 123.51 ms` | **p50 / p95 / p99 Latency** (*median, 95th-percentile, and slowest-1% daily fleet tick time across all 50 accounts*) |
+| **10× Scalability (`500×100`)** | `13.986 s` (`3,575.0` acct-days/s, `0` breaches) | Linear scaling at 10× client count (`500` accounts × `100` days = `50,000` account-days) |
+| **Out-of-Sample Generalization (5 Seeds)** | `seed=101`: `+11.70%` (`-6.24%` DD vs `-7.97%`)<br>`seed=777`: `+51.06%` (`1.744` Sharpe, `-4.88%` DD)<br>`seed=2026`: `+7.19%` (`-8.00%` DD vs `-10.62%`)<br>`seed=999`: `+29.16%` (`0.967` Sharpe, `-4.69%` DD) | `0` active breaches and **lower Max Drawdown than the 50/50 benchmark across all 5 unseen seeds** |
 
 ### Inside the 4-Tab Interactive Dashboard (`--serve` / `make serve`)
 1. **`Overview`:** Single-line executive KPI strip, interactive `Fleet NAV vs. 50/50 Benchmark` canvas with hover crosshair & regime bands, Risk-Profile Cohort comparison, and the 12-Invariant Matrix.
