@@ -73,8 +73,8 @@ class StrategistAgent:
             self._cached_targets[ips.client_id] = targets
             return targets
 
-        # Keep a 0.5% safety buffer above min_cash_reserve_pct for slippage/drift
-        cash_floor = min(0.60, float(ips.min_cash_reserve_pct) + 0.005)
+        # Keep a 0.2% safety buffer above min_cash_reserve_pct for slippage/drift
+        cash_floor = min(0.60, float(ips.min_cash_reserve_pct) + 0.002)
         investable_budget = max(0.0, 1.0 - cash_floor)
 
         k = len(eligible_idx)

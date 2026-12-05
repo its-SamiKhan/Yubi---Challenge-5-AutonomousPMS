@@ -174,7 +174,7 @@ def generate_synthetic_market(
             if ac in fi_classes:
                 fi_par_curve[i] *= np.exp(base_mu[i] * dt)
                 spread_dev = np.log(max(prices_float[day - 1, i], 1.0) / fi_par_curve[i])
-                kappa = 2.0 if ac == AssetClass.LIQUID_CASH_FUND else 1.4
+                kappa = 4.0 if ac == AssetClass.LIQUID_CASH_FUND else 3.2
                 log_ret[i] -= kappa * spread_dev * dt
 
         # Explicit stress shock (e.g. -35% crash over 5 trading days)
