@@ -1,8 +1,12 @@
 **Submission Header:** Problem 5 - Autonomous Portfolio Management System
+
 **Candidate Name:** Sami Khan
+
 **Institution & Roll Identifier:** VIT Bhopal | 23BCE11116
+
 **GitHub Repository Link:** https://github.com/its-SamiKhan/Yubi---Challenge-5-AutonomousPMS
-**Target Commit Hash:** f6829b9576e9357a2798bb1af0a0cff9867ebdd1
+
+**Target Commit Hash:** 23ad92041973baa9c41231f6170e45d65c54d778
 
 ## 1. Problem Definition
 Institutional wealth platforms must manage heterogeneous portfolios across shifting regimes without violating client Investment Policy Statements (IPS) or statutory mandates. Under SEBI (Portfolio Managers) Regulations, 2026, managers enforce a ₹50 lakh minimum corpus, 10% unlisted investment-grade debt ceiling (0% without consent), and 25% associate/group cap. This system manages 50 distinct accounts over 504 trading days (25,200 account-days) with zero breaches, zero unsuitable trades, exact conservation, and deterministic reproducibility.
