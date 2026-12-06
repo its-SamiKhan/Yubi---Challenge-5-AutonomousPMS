@@ -6,7 +6,29 @@ An institutional-grade, deterministic multi-agent wealth management platform tha
 
 ---
 
-## 1. Executive Overview & What Problem This Solves
+## 1. Quick Start
+
+Run the project on **Windows, macOS, or Linux** immediately after cloning (using `uv` — a fast deterministic Python package manager — which automatically sets up Python `3.13` and all locked dependencies):
+
+### Launch the Interactive 4-Tab Dashboard
+```bash
+git clone https://github.com/its-SamiKhan/Yubi---Challenge-5-AutonomousPMS.git
+cd Yubi---Challenge-5-AutonomousPMS
+uv run --locked python -m src.main --serve
+```
+Then open **[http://localhost:8000](http://localhost:8000)** in your browser.
+*(First-time `uv` install if not present — macOS/Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh` · Windows PowerShell: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`)*
+
+### Run the Full Verification Pipeline (`< 35s`)
+Runs all `18` automated test suites + `50×504` simulation + SHA-256 hash-chain audit + `10×` scalability benchmark:
+```bash
+uv run --locked python -m src.main
+```
+*(Via Docker: `docker build -t yubi-p5-pms . && docker run --rm yubi-p5-pms` — or `docker run --rm -p 8000:8000 yubi-p5-pms serve` for the dashboard. For unseen out-of-sample data: pass `--seed 777` or `--market-csv path/to/prices.csv`.)*
+
+---
+
+## 2. Executive Overview & What Problem This Solves
 
 In real-world wealth management, a **PMS** (*Portfolio Management Services* — professionally managed, customized investment accounts for individual high-net-worth clients rather than pooled mutual funds) must continuously rebalance client portfolios as market prices move, volatility spikes, or corporate credit deteriorates.
 
@@ -27,76 +49,6 @@ The hard engineering challenge is **safety at scale**:
 | **Active Compliance Breaches** | **`0`** | Zero executed trades ever created or worsened a rule violation |
 | **Audit Chain Integrity** | **`100% PASS`** (`50 / 50` accounts) | Every trade and rejection is tamper-proof via **SHA-256 Hash Chaining** |
 | **End-to-End Runtime** | **`32.815 s`** (`< 180 s` ceiling) | Runs all `18` test suites + `50×504` simulation + `10×` scalability benchmark in ~33 seconds |
-
----
-
-## 2. Quick Start — Run Everything With a Single Command (Windows, macOS & Linux)
-
-### Option A — Universal Local Run via `uv` (Windows PowerShell, Windows CMD, macOS & Linux)
-
-This is the recommended universal method. It needs **no Docker** and **no GNU `make`**, and runs the exact same end-to-end verification pipeline on all operating systems.
-
-**One-time prerequisite (if `uv` — a fast deterministic Python package manager — is not installed yet):**
-- **Windows (PowerShell):**
-  ```powershell
-  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-  ```
-- **macOS / Linux:**
-  ```bash
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  ```
-
-**Run full verification (`18` tests + `50×504` simulation + SHA-256 audit + `10×` benchmark):**
-```bash
-uv run --locked python -m src.main
-```
-
-**Launch the interactive 4-tab Web Dashboard (all OSes):**
-```bash
-uv run --locked python -m src.main --serve
-```
-Then open **[http://localhost:8000](http://localhost:8000)** in any browser.
-
----
-
-### Option B — Universal Container Run via Docker (Zero Python Setup)
-
-Works identically on Windows, macOS, and Linux Docker Desktop without installing Python or `uv`.
-
-```bash
-# 1. Build the deterministic offline image (< 350 MB)
-docker build --no-cache -t yubi-p5-pms .
-
-# 2. Run the full test suite + 50x504 simulation + 10x benchmark (< 180s)
-docker run --rm yubi-p5-pms
-
-# 3. Launch the interactive Web Dashboard on http://localhost:8000
-docker run --rm -p 8000:8000 yubi-p5-pms serve
-```
-*(Windows PowerShell 5.1 tip: run each command separately or separate commands with `;` instead of `&&`.)*
-
----
-
-### Option C — Makefile Shortcuts (macOS / Linux / Windows WSL)
-
-```bash
-make run          # Full pipeline: pytest + 50x504 simulation + hash audit + 10x benchmark
-make serve        # Launch FastAPI + self-contained dark-mode Web UI on http://localhost:8000
-make test         # Run the 18 automated test suites with verbose output
-make benchmark    # Run 50x504 simulation + 10x scalability benchmark (skipping pytest)
-make check-words  # Verify SUBMISSION.md stays strictly <= 800 words
-```
-
----
-
-### Out-of-Sample & Custom Data Evaluation Flags
-
-Evaluators can verify zero hardcoded logic by testing unseen random seeds or external CSV/JSON market feeds:
-
-```bash
-uv run --locked python -m src.main run --seed 777
-uv run --locked python -m src.main run --market-csv path/to/unseen_prices.csv
-```
 
 ---
 
