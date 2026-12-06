@@ -19,12 +19,21 @@ uv run --locked python -m src.main --serve
 Then open **[http://localhost:8000](http://localhost:8000)** in your browser.
 *(First-time `uv` install if not present — macOS/Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh` · Windows PowerShell: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`)*
 
+### Or Using Docker (Zero Python/`uv` setup)
+```bash
+git clone https://github.com/its-SamiKhan/Yubi---Challenge-5-AutonomousPMS.git
+cd Yubi---Challenge-5-AutonomousPMS
+docker build -t yubi-p5-pms .
+docker run --rm -p 8000:8000 yubi-p5-pms serve
+```
+Then open **[http://localhost:8000](http://localhost:8000)** in a browser.
+
 ### Run the Full Verification Pipeline (`< 35s`)
 Runs all `18` automated test suites + `50×504` simulation + SHA-256 hash-chain audit + `10×` scalability benchmark:
 ```bash
 uv run --locked python -m src.main
 ```
-*(Via Docker: `docker build -t yubi-p5-pms . && docker run --rm yubi-p5-pms` — or `docker run --rm -p 8000:8000 yubi-p5-pms serve` for the dashboard. For unseen out-of-sample data: pass `--seed 777` or `--market-csv path/to/prices.csv`.)*
+*(Or via Docker: `docker run --rm yubi-p5-pms`. For unseen out-of-sample data: pass `--seed 777` or `--market-csv path/to/prices.csv`.)*
 
 ---
 
